@@ -11,3 +11,8 @@ outputs/
 *.pt
 *.ckpt
 .env
+/ACDC
+/BUSI
+/Synapse
+/work_dirs_acdc
+/work_dirs_busi
