@@ -17,13 +17,15 @@ model = dict(
 
 dataset_type = 'BUSIDataset'
 img_size = (256, 256)
+img_norm_cfg = dict(
+    mean=[123.675, 116.28, 103.53], std=[58.395, 57.12, 57.375], to_rgb=True)
 train_pipeline = [
     dict(type='LoadImageFromFile'),
     dict(type='LoadAnnotations'),
-    dict(type='Resize', img_scale=img_size),
-    dict(type='RandomFlip', flip_ratio=0),
+    dict(type='Resize', img_scale=img_size, keep_ratio=False),
+    dict(type='RandomFlip', prob=0.5, direction='horizontal'),
     dict(type='PhotoMetricDistortion'),
-    dict(type='Normalize', mean=[0, 0, 0], std=[1, 1, 1], to_rgb=True),
+    dict(type='Normalize', **img_norm_cfg),
     dict(type='Pad', size=img_size, pad_val=0, seg_pad_val=255),
     dict(type='DefaultFormatBundle'),
     dict(type='Collect', keys=['img', 'gt_semantic_seg'])
@@ -36,7 +38,7 @@ test_pipeline = [
         flip=False,
         transforms=[
             dict(type='Resize', keep_ratio=False),
-            dict(type='Normalize', mean=[0, 0, 0], std=[1, 1, 1], to_rgb=True),
+            dict(type='Normalize', **img_norm_cfg),
             dict(type='ImageToTensor', keys=['img']),
             dict(type='Collect', keys=['img'])
         ])
@@ -76,10 +78,17 @@ resume_from = None
 workflow = [('train', 1)]
 cudnn_benchmark = False
 find_unused_parameters = True
-optimizer = dict(type='Adam', lr=1e-3, betas=(0.9, 0.999), weight_decay=5e-3)
+optimizer = dict(type='AdamW', lr=3e-4, betas=(0.9, 0.999), weight_decay=1e-4)
 optimizer_config = dict()
 # learning policy
-lr_config = dict(policy='poly', power=0.9, min_lr=1e-6, by_epoch=False)
+lr_config = dict(
+    policy='poly',
+    power=0.9,
+    min_lr=1e-6,
+    warmup='linear',
+    warmup_iters=500,
+    warmup_ratio=1e-3,
+    by_epoch=False)
 runner = dict(
     type='IterBasedRunner',
     max_iters=20000)
@@ -88,6 +97,8 @@ checkpoint_config = dict(
     save_optimizer=False,
     interval=10000)
 evaluation = dict(
-    interval=2000,
-    metric=['mIoU', 'mFscore', 'mDice'])
+    interval=1000,
+    metric=['mIoU', 'mFscore', 'mDice'],
+    save_best='mDice',
+    rule='greater')
 work_dir = f'./work_dirs_busi/{{ fileBasenameNoExtension }}'
